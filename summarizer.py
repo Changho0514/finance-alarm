@@ -15,23 +15,21 @@ genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
 
 def summarize_news(news_text: str) -> dict:
     """
-    뉴스를 요약하고 시장 심리를 분석합니다.
+    글로벌 증시 뉴스를 요약하고 시장 심리를 분석합니다.
 
     Args:
         news_text: 포맷팅된 뉴스 텍스트
 
     Returns:
         {
-            "summary": str,  # 뉴스 요약
-            "sentiment": str,  # 긍정/중립/부정
-            "sentiment_score": int,  # -100 ~ +100
-            "key_points": list,  # 핵심 포인트
-            "market_impact": str  # 시장 영향 예측
+            "success": bool,
+            "content": str,  # 분석 결과
+            "timestamp": str
         }
     """
     model = genai.GenerativeModel('gemini-2.5-flash')
 
-    prompt = f"""당신은 암호화폐 시장 전문 애널리스트입니다. 아래 뉴스들을 분석하여 한글로 요약해주세요.
+    prompt = f"""당신은 글로벌 증시 전문 애널리스트입니다. 아래 각 지역별 증시 뉴스를 분석하여 한글로 요약해주세요.
 
 ## 수집된 뉴스:
 {news_text}
@@ -39,24 +37,36 @@ def summarize_news(news_text: str) -> dict:
 ## 요청 사항:
 다음 형식으로 **반드시 한글로** 응답해주세요:
 
-### 1. 오늘의 뉴스 요약 (3-5문장)
-주요 뉴스를 간결하게 요약해주세요.
+### 📊 글로벌 증시 브리핑
 
-### 2. 핵심 포인트 (3-5개)
-- 포인트 1
-- 포인트 2
-- 포인트 3
+#### 🇺🇸 미국 증시
+- 주요 동향 (2-3문장)
+- 핵심 이슈
 
-### 3. 시장 심리 분석
-- 심리: [매우 긍정 / 긍정 / 중립 / 부정 / 매우 부정]
-- 점수: [-100 ~ +100 사이 숫자]
-- 근거: 심리 판단의 이유
+#### 🇰🇷 한국 증시
+- 주요 동향 (2-3문장)
+- 핵심 이슈
 
-### 4. 시장 영향 예측
-향후 24-48시간 내 예상되는 시장 영향을 분석해주세요.
+#### 🇨🇳 중국 증시
+- 주요 동향 (2-3문장)
+- 핵심 이슈
 
-### 5. 투자자 액션 제안
-현재 상황에서 투자자들이 고려할 만한 점을 제안해주세요.
+#### 🇪🇺 유럽 증시
+- 주요 동향 (2-3문장)
+- 핵심 이슈
+
+### 💡 오늘의 핵심 포인트
+1. 포인트 1
+2. 포인트 2
+3. 포인트 3
+
+### 📈 시장 심리 분석
+- 전반적 심리: [매우 낙관 / 낙관 / 중립 / 비관 / 매우 비관]
+- 주목할 섹터: 상승/하락 예상 섹터
+- 리스크 요인: 주의해야 할 점
+
+### 🎯 투자자 체크포인트
+오늘 투자자들이 주목해야 할 핵심 사항을 3가지로 정리해주세요.
 """
 
     try:
@@ -80,7 +90,7 @@ def generate_quick_summary(news_text: str) -> str:
     """
     model = genai.GenerativeModel('gemini-2.5-flash')
 
-    prompt = f"""다음 암호화폐 뉴스들을 **한 문장**으로 요약해주세요. 한글로 답변하세요.
+    prompt = f"""다음 글로벌 증시 뉴스들을 **한 문장**으로 요약해주세요. 한글로 답변하세요.
 
 뉴스:
 {news_text}
@@ -96,17 +106,17 @@ def generate_quick_summary(news_text: str) -> str:
 
 def analyze_sentiment_only(news_text: str) -> dict:
     """
-    뉴스의 감성만 빠르게 분석합니다.
+    글로벌 증시 뉴스의 시장 심리를 빠르게 분석합니다.
     """
     model = genai.GenerativeModel('gemini-2.5-flash')
 
-    prompt = f"""다음 암호화폐 뉴스들의 시장 심리를 분석하세요.
+    prompt = f"""다음 글로벌 증시 뉴스들의 시장 심리를 분석하세요.
 
 뉴스:
 {news_text}
 
 반드시 아래 JSON 형식으로만 응답하세요:
-{{"sentiment": "긍정" 또는 "중립" 또는 "부정", "score": -100에서 100 사이 정수, "reason": "한줄 이유"}}
+{{"sentiment": "낙관" 또는 "중립" 또는 "비관", "score": -100에서 100 사이 정수, "us": "미국 한줄평", "kr": "한국 한줄평", "reason": "전반적 판단 이유"}}
 """
 
     try:
@@ -126,14 +136,14 @@ if __name__ == "__main__":
     # 테스트
     test_news = """
     [뉴스 1]
-    제목: Bitcoin surges past $100,000 as institutional adoption grows
-    출처: CoinDesk
-    내용: Bitcoin has reached a new milestone...
+    제목: S&P 500 hits new record high as tech stocks surge
+    출처: Reuters
+    내용: The S&P 500 reached a new all-time high...
 
     [뉴스 2]
-    제목: SEC approves new Bitcoin ETF applications
-    출처: Reuters
-    내용: The Securities and Exchange Commission has approved...
+    제목: 코스피, 외국인 매수세에 2% 상승
+    출처: 한국경제
+    내용: 코스피 지수가 외국인 투자자들의 순매수에...
     """
 
     print("=== 감성 분석 테스트 ===")

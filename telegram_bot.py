@@ -70,7 +70,7 @@ def send_news_summary(summary_result: dict) -> bool:
         return send_message(f"뉴스 요약 실패\n{summary_result.get('content', '알 수 없는 오류')}")
 
     message = f"""
-📰 *암호화폐 뉴스 브리핑*
+📰 *글로벌 증시 브리핑*
 🕐 {summary_result['timestamp']}
 
 {summary_result['content']}
