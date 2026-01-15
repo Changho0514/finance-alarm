@@ -1,64 +1,67 @@
 """
 뉴스 수집 모듈
-SerpAPI를 사용하여 글로벌 증시 뉴스를 수집합니다.
+Google News RSS를 사용하여 글로벌 증시 뉴스를 수집합니다.
+(무료, API 키 불필요)
 """
 
-import os
-import requests
+import feedparser
 from datetime import datetime
-from dotenv import load_dotenv
-
-load_dotenv()
-
-SERP_API_KEY = os.getenv("SERP_API_KEY")
+from urllib.parse import quote
 
 
-def _fetch_news(query: str, gl: str, hl: str, num_results: int = 5) -> list:
+def _fetch_news_rss(query: str, hl: str = "ko", gl: str = "KR", num_results: int = 5) -> list:
     """
-    공통 뉴스 수집 함수
+    Google News RSS로 뉴스 수집
+
+    Args:
+        query: 검색 키워드
+        hl: 언어 코드 (ko, en, zh-CN 등)
+        gl: 국가 코드 (KR, US, CN 등)
+        num_results: 가져올 뉴스 개수
     """
-    url = "https://serpapi.com/search"
-    params = {
-        "engine": "google_news",
-        "q": query,
-        "gl": gl,
-        "hl": hl,
-        "api_key": SERP_API_KEY
-    }
+    # URL 인코딩된 쿼리로 RSS 피드 생성
+    encoded_query = quote(query)
+    rss_url = f"https://news.google.com/rss/search?q={encoded_query}&hl={hl}&gl={gl}&ceid={gl}:{hl}"
 
     try:
-        response = requests.get(url, params=params, timeout=15)
-        response.raise_for_status()
-        data = response.json()
+        feed = feedparser.parse(rss_url)
 
-        articles = []
-
-        if "news_results" not in data:
+        if not feed.entries:
             print(f"뉴스 결과 없음: {query}")
             return []
 
-        for news in data["news_results"][:num_results]:
+        articles = []
+        for entry in feed.entries[:num_results]:
+            # 날짜 파싱
+            published = entry.get("published", "")
+            try:
+                # RSS 날짜 형식 파싱
+                if published:
+                    dt = datetime(*entry.published_parsed[:6])
+                    date_str = dt.strftime("%Y-%m-%d %H:%M")
+                else:
+                    date_str = ""
+            except:
+                date_str = published
+
+            # 출처 추출 (제목에서 " - 출처명" 형태로 포함됨)
+            title = entry.get("title", "")
+            source = "Unknown"
+            if " - " in title:
+                parts = title.rsplit(" - ", 1)
+                title = parts[0]
+                source = parts[1] if len(parts) > 1 else "Unknown"
+
             article = {
-                "title": news.get("title", ""),
-                "source": news.get("source", {}).get("name", "Unknown"),
-                "date": news.get("date", ""),
-                "snippet": news.get("snippet", ""),
-                "link": news.get("link", "")
+                "title": title,
+                "source": source,
+                "date": date_str,
+                "snippet": entry.get("summary", "")[:200],  # 요약 200자 제한
+                "link": entry.get("link", "")
             }
             articles.append(article)
 
-            # 관련 스토리 추가
-            for story in news.get("stories", [])[:1]:
-                sub_article = {
-                    "title": story.get("title", ""),
-                    "source": story.get("source", {}).get("name", "Unknown"),
-                    "date": story.get("date", ""),
-                    "snippet": story.get("snippet", ""),
-                    "link": story.get("link", "")
-                }
-                articles.append(sub_article)
-
-        return articles[:num_results]
+        return articles
 
     except Exception as e:
         print(f"뉴스 수집 오류 ({query}): {e}")
@@ -67,41 +70,65 @@ def _fetch_news(query: str, gl: str, hl: str, num_results: int = 5) -> list:
 
 def get_us_market_news(num_results: int = 5) -> list:
     """미국 증시 뉴스 (S&P500, 나스닥, 다우존스)"""
-    return _fetch_news(
+    return _fetch_news_rss(
         query="US stock market S&P 500 Nasdaq Dow Jones",
-        gl="us", hl="en", num_results=num_results
+        hl="en", gl="US", num_results=num_results
     )
 
 
 def get_korea_market_news(num_results: int = 5) -> list:
     """한국 증시 뉴스 (코스피, 코스닥)"""
-    return _fetch_news(
-        query="코스피 코스닥 증시 주식시장",
-        gl="kr", hl="ko", num_results=num_results
+    return _fetch_news_rss(
+        query="코스피 코스닥 증시",
+        hl="ko", gl="KR", num_results=num_results
     )
 
 
 def get_china_market_news(num_results: int = 4) -> list:
     """중국 증시 뉴스 (상해, 심천, 항셍)"""
-    return _fetch_news(
-        query="China stock market Shanghai Shenzhen Hang Seng",
-        gl="us", hl="en", num_results=num_results
+    return _fetch_news_rss(
+        query="China stock market Shanghai Hang Seng",
+        hl="en", gl="US", num_results=num_results
     )
 
 
 def get_europe_market_news(num_results: int = 4) -> list:
     """유럽 증시 뉴스 (FTSE, DAX, CAC)"""
-    return _fetch_news(
-        query="Europe stock market FTSE DAX CAC Euro Stoxx",
-        gl="us", hl="en", num_results=num_results
+    return _fetch_news_rss(
+        query="Europe stock market FTSE DAX",
+        hl="en", gl="US", num_results=num_results
     )
 
 
 def get_global_economy_news(num_results: int = 3) -> list:
     """글로벌 경제 뉴스 (금리, 환율, 원자재)"""
-    return _fetch_news(
-        query="global economy Fed interest rate inflation",
-        gl="us", hl="en", num_results=num_results
+    return _fetch_news_rss(
+        query="Fed interest rate inflation economy",
+        hl="en", gl="US", num_results=num_results
+    )
+
+
+def get_crypto_news(num_results: int = 3) -> list:
+    """암호화폐 뉴스 (비트코인, 이더리움)"""
+    return _fetch_news_rss(
+        query="Bitcoin Ethereum cryptocurrency",
+        hl="en", gl="US", num_results=num_results
+    )
+
+
+def get_custom_keyword_news(keyword: str, hl: str = "ko", gl: str = "KR", num_results: int = 5) -> list:
+    """
+    사용자 정의 키워드로 뉴스 검색
+
+    Args:
+        keyword: 검색할 키워드 (예: "삼성전자", "테슬라", "금리인상")
+        hl: 언어 코드
+        gl: 국가 코드
+        num_results: 결과 개수
+    """
+    return _fetch_news_rss(
+        query=keyword,
+        hl=hl, gl=gl, num_results=num_results
     )
 
 
@@ -139,7 +166,8 @@ def get_all_market_news() -> dict:
         "🇰🇷 한국 증시": get_korea_market_news(),
         "🇨🇳 중국 증시": get_china_market_news(),
         "🇪🇺 유럽 증시": get_europe_market_news(),
-        "🌍 글로벌 경제": get_global_economy_news()
+        "🌍 글로벌 경제": get_global_economy_news(),
+        "₿ 암호화폐": get_crypto_news()
     }
 
 
@@ -148,9 +176,14 @@ if __name__ == "__main__":
     print("=== 미국 증시 ===")
     us_news = get_us_market_news(3)
     for news in us_news:
-        print(f"- {news['title']}")
+        print(f"- {news['title']} ({news['source']})")
 
     print("\n=== 한국 증시 ===")
     kr_news = get_korea_market_news(3)
     for news in kr_news:
-        print(f"- {news['title']}")
+        print(f"- {news['title']} ({news['source']})")
+
+    print("\n=== 커스텀 키워드 테스트 (삼성전자) ===")
+    custom_news = get_custom_keyword_news("삼성전자", hl="ko", gl="KR", num_results=3)
+    for news in custom_news:
+        print(f"- {news['title']} ({news['source']})")
