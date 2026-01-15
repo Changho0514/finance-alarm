@@ -97,6 +97,34 @@ def run_sentiment_check():
     return sentiment
 
 
+def run_scheduler():
+    """
+    실시간 스케줄러 모드
+    설정된 시간에 자동으로 브리핑을 실행합니다.
+    """
+    import schedule
+    import time
+
+    logger.info("🤖 뉴스봇 스케줄러 시작!")
+    send_message("🤖 뉴스봇 스케줄러가 시작되었습니다!")
+
+    # 스케줄 설정 (원하는 시간으로 수정 가능)
+    schedule.every().day.at("08:00").do(run_daily_briefing)  # 아침 8시
+    schedule.every().day.at("18:00").do(run_daily_briefing)  # 저녁 6시
+
+    # 매 4시간마다 감성 체크 (선택사항)
+    # schedule.every(4).hours.do(run_sentiment_check)
+
+    logger.info("📅 스케줄 등록 완료:")
+    logger.info("  - 매일 08:00 브리핑")
+    logger.info("  - 매일 18:00 브리핑")
+
+    # 무한 루프로 스케줄 실행
+    while True:
+        schedule.run_pending()
+        time.sleep(60)  # 1분마다 체크
+
+
 if __name__ == "__main__":
     import sys
 
@@ -116,9 +144,13 @@ if __name__ == "__main__":
             send_message("🤖 뉴스봇이 정상 작동 중입니다!")
             logger.info("테스트 메시지 전송 완료")
 
+        elif command == "scheduler":
+            # 실시간 스케줄러 모드
+            run_scheduler()
+
         else:
             print(f"알 수 없는 명령어: {command}")
-            print("사용법: python main.py [briefing|sentiment|test]")
+            print("사용법: python main.py [briefing|sentiment|test|scheduler]")
 
     else:
         # 기본: 일일 브리핑
